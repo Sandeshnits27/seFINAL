@@ -17,6 +17,9 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [userPage, setUserPage] = useState(1);
   const [teamPage, setTeamPage] = useState(1);
+  const [round1Date, setRound1Date] = useState("");
+  const [round2Date, setRound2Date] = useState("");
+  const [round2Submissions, setRound2Submissions] = useState<any[]>([]);
 
   useEffect(() => {
     // Require login as admin; redirect to admin login page if not present
@@ -26,6 +29,21 @@ export default function AdminDashboard() {
     }
     loadData();
   }, [activeTab, userPage, teamPage]);
+
+  // load settings when settings tab active
+  useEffect(() => {
+    if (activeTab === "settings") {
+      (async () => {
+        try {
+          const resp = await adminClient.getRoundDates();
+          setRound1Date(resp.round1Date ? new Date(resp.round1Date).toISOString().slice(0,16) : "");
+          setRound2Date(resp.round2Date ? new Date(resp.round2Date).toISOString().slice(0,16) : "");
+        } catch (err) {
+          console.error("Load settings error:", err);
+        }
+      })();
+    }
+  }, [activeTab]);
 
   const loadData = async () => {
     setLoading(true);
@@ -104,6 +122,7 @@ export default function AdminDashboard() {
             { id: "users", label: "Users", icon: Users },
             { id: "teams", label: "Teams", icon: Users2 },
             { id: "invites", label: "Invitations", icon: Mail },
+            { id: "settings", label: "Settings", icon: BarChart3 },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -127,6 +146,89 @@ export default function AdminDashboard() {
             );
           })}
         </div>
+
+        {/* Settings Tab UI (simple date pickers) */}
+        {activeTab === "settings" && (
+          <div className="bg-slate-800 p-6 rounded-xl shadow-xl max-w-2xl">
+            <h2 className="text-white text-2xl mb-4">Competition Settings</h2>
+            <div className="grid grid-cols-1 gap-4">
+              <label className="text-slate-300">Round 1 Date</label>
+              <input
+                type="datetime-local"
+                value={round1Date}
+                onChange={(e) => setRound1Date(e.target.value)}
+                className="p-2 rounded-md bg-slate-700 text-white"
+              />
+
+              <label className="text-slate-300">Round 2 Date</label>
+              <input
+                type="datetime-local"
+                value={round2Date}
+                onChange={(e) => setRound2Date(e.target.value)}
+                className="p-2 rounded-md bg-slate-700 text-white"
+              />
+
+              <div className="pt-4">
+                <button
+                  onClick={async () => {
+                    try {
+                      const payload: any = {};
+                      if (round1Date) payload.round1Date = new Date(round1Date).toISOString();
+                      if (round2Date) payload.round2Date = new Date(round2Date).toISOString();
+                      await adminClient.setRoundDates(payload);
+                      alert("Dates saved");
+                    } catch (err: any) {
+                      console.error(err);
+                      alert(err.error || "Failed to save dates");
+                    }
+                  }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md"
+                >
+                  Save Dates
+                </button>
+              </div>
+              <div className="pt-6">
+                <button
+                  onClick={async () => {
+                    try {
+                      const resp = await adminClient.getRound2Submissions();
+                      setRound2Submissions(resp.submissions || []);
+                    } catch (err: any) {
+                      console.error(err);
+                      alert(err.error || "Failed to load submissions");
+                    }
+                  }}
+                  className="px-4 py-2 bg-amber-600 text-white rounded-md"
+                >
+                  Load Round 2 Submissions
+                </button>
+              </div>
+
+              {round2Submissions.length > 0 && (
+                <div className="mt-6 bg-slate-700 p-4 rounded">
+                  <h4 className="text-white mb-2">Round 2 Submissions</h4>
+                  <div className="space-y-3 max-h-64 overflow-auto">
+                    {round2Submissions.map((s) => (
+                      <div key={s.id} className="p-3 bg-slate-800 rounded">
+                        <div className="flex justify-between">
+                          <div>
+                            <div className="text-sm text-slate-300">{s.user?.name} — {s.user?.email}</div>
+                            <div className="text-xs text-slate-400">Team: {s.team?.name || "—"}</div>
+                          </div>
+                          <div className="text-xs text-slate-400">{new Date(s.createdAt).toLocaleString()}</div>
+                        </div>
+                        <div className="mt-2 text-slate-200">{s.answers?.problemStatement}</div>
+                        {s.answers?.pptUrl && (
+                          <a className="text-blue-300 text-sm mt-2 block" href={s.answers.pptUrl} target="_blank" rel="noreferrer">View PPT</a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="text-center py-12">

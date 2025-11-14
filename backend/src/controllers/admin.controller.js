@@ -2,6 +2,7 @@ const User = require("../models/user.model");
 const Team = require("../models/team.model");
 const Admin = require("../models/admin.model");
 const Invite = require("../models/invite.model");
+const Config = require("../models/config.model");
 
 exports.getStats = async (req, res) => {
   try {
@@ -154,6 +155,63 @@ exports.updateUserRole = async (req, res) => {
     res.json({ ok: true, admin });
   } catch (err) {
     console.error("updateUserRole error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get configured round dates
+exports.getRoundDates = async (req, res) => {
+  try {
+    let cfg = await Config.findOne();
+    if (!cfg) cfg = await Config.create({});
+    res.json({ round1Date: cfg.round1Date, round2Date: cfg.round2Date });
+  } catch (err) {
+    console.error("getRoundDates error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Set round dates (admin only)
+exports.setRoundDates = async (req, res) => {
+  try {
+    const { round1Date, round2Date } = req.body;
+    let cfg = await Config.findOne();
+    if (!cfg) {
+      cfg = new Config({ round1Date, round2Date });
+    } else {
+      cfg.round1Date = round1Date || cfg.round1Date;
+      cfg.round2Date = round2Date || cfg.round2Date;
+    }
+    await cfg.save();
+    res.json({ ok: true, round1Date: cfg.round1Date, round2Date: cfg.round2Date });
+  } catch (err) {
+    console.error("setRoundDates error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// List round2 submissions for admin review
+exports.getRound2Submissions = async (req, res) => {
+  try {
+    const submissions = await Submission.find({ round: "round2" }).sort({ createdAt: -1 }).limit(200);
+
+    const results = [];
+    for (const s of submissions) {
+      const user = await User.findById(s.userId).select("name email team");
+      let team = null;
+      if (user && user.team) team = await Team.findById(user.team).select("name");
+      results.push({
+        id: s._id,
+        createdAt: s.createdAt,
+        user: user ? { _id: user._id, name: user.name, email: user.email } : null,
+        team: team ? { _id: team._id, name: team.name } : null,
+        answers: s.answers,
+      });
+    }
+
+    res.json({ submissions: results });
+  } catch (err) {
+    console.error("getRound2Submissions error:", err);
     res.status(500).json({ error: err.message });
   }
 };

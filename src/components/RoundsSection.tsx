@@ -1,12 +1,101 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { CheckCircle, Code, Monitor, Trophy } from 'lucide-react';
 import { Card } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { QuestionModal } from './QuestionModal';
+import { useAuth } from "../context/AuthContext";
+import * as adminClient from "../services/admin.client";
+import * as participationClient from "../services/participation.client";
 
 export function RoundsSection() {
   const [openRound, setOpenRound] = useState<null | string>(null);
+  const { user } = useAuth();
+  const [round1Date, setRound1Date] = useState<string | null>(null);
+  const [round2Date, setRound2Date] = useState<string | null>(null);
+
+  // round2 form state
+  const [problemStatement, setProblemStatement] = useState("");
+  const [pptFile, setPptFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [teamRound2Submission, setTeamRound2Submission] = useState<any | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const resp = await adminClient.getRoundDates();
+        setRound1Date(resp.round1Date || null);
+        setRound2Date(resp.round2Date || null);
+      } catch (err) {
+        // ignore
+      }
+    })();
+
+    (async () => {
+      try {
+        if (user) {
+          const t = await participationClient.getTeamRound2();
+          if (t && t.found) setTeamRound2Submission(t.submission);
+        }
+      } catch (err) {
+        // ignore
+      }
+    })();
+  }, []);
+
+  const isLeader = () => {
+    if (!user) return false;
+    if (!user.team) return false;
+    // team.leader may be object or id
+    return String(user.team.leader) === String(user._id);
+  };
+
+  const canSubmitRound2 = () => {
+    if (!round2Date) return true; // no restriction set
+    const cutoff = new Date(round2Date).getTime();
+    return Date.now() < cutoff;
+  };
+
+  const submitRound2 = async () => {
+    if (!user) return alert("You must be logged in to submit.");
+    if (!isLeader()) return alert("Only the team leader can submit the problem statement and PPT.");
+    if (!canSubmitRound2()) return alert("Submission window has closed for Round 2.");
+
+    try {
+      setSubmitting(true);
+      let pptBase64: string | undefined = undefined;
+      let pptName: string | undefined = undefined;
+      if (pptFile) {
+        pptName = pptFile.name;
+        pptBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = reader.result as string;
+            // strip prefix
+            const base64 = result.split(",")[1];
+            resolve(base64);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(pptFile);
+        });
+      }
+
+      const resp = await participationClient.submitRound2({
+        problemStatement,
+        pptBase64,
+        pptName,
+      });
+      alert("Submission saved");
+      setOpenRound(null);
+      setProblemStatement("");
+      setPptFile(null);
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.error || "Failed to submit");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section id="rounds" className="py-20 bg-white">
@@ -200,10 +289,53 @@ export function RoundsSection() {
       </div>
 
       <QuestionModal
-        open={openRound !== null}
+        open={openRound !== null && openRound !== "round2"}
         round={openRound}
         onClose={() => setOpenRound(null)}
       />
+
+      {openRound === "round2" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setOpenRound(null)} />
+          <div className="bg-white rounded-lg p-6 z-10 max-w-2xl w-full">
+            {isLeader() ? (
+              <>
+                <h3 className="text-xl font-semibold mb-4">Round 2 Submission</h3>
+                <p className="text-sm text-gray-600 mb-4">Only the team leader can submit a problem statement and upload a PPT before the admin-set cutoff.</p>
+
+                <label className="block mb-2 text-sm font-medium">Problem Statement</label>
+                <textarea value={problemStatement} onChange={(e) => setProblemStatement(e.target.value)} className="w-full p-2 border rounded mb-4" rows={5} />
+
+                <label className="block mb-2 text-sm font-medium">Upload PPT (optional)</label>
+                <input type="file" accept=".ppt,.pptx" onChange={(e) => setPptFile(e.target.files ? e.target.files[0] : null)} className="mb-4" />
+
+                <div className="flex gap-2 justify-end">
+                  <Button variant="ghost" onClick={() => setOpenRound(null)}>Cancel</Button>
+                  <Button variant="default" onClick={submitRound2} disabled={submitting}>{submitting ? "Submitting..." : "Submit"}</Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3 className="text-xl font-semibold mb-4">Round 2 Problem</h3>
+                {!teamRound2Submission ? (
+                  <div className="text-gray-600">The team leader has not submitted a problem statement yet.</div>
+                ) : (
+                  <>
+                    <div className="text-sm text-gray-500 mb-2">Submitted by: <span className="font-medium text-gray-800">{teamRound2Submission.userId}</span></div>
+                    <div className="mb-4 text-gray-800 whitespace-pre-wrap">{teamRound2Submission.answers?.problemStatement || "(no problem statement)"}</div>
+                    {teamRound2Submission.answers?.pptUrl && (
+                      <a className="text-blue-600" href={teamRound2Submission.answers.pptUrl} target="_blank" rel="noreferrer">Download PPT</a>
+                    )}
+                  </>
+                )}
+                <div className="mt-4 flex justify-end">
+                  <Button variant="ghost" onClick={() => setOpenRound(null)}>Close</Button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

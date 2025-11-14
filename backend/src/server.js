@@ -47,6 +47,9 @@ app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "../../dist", "index.html"));
 });
 
+// serve uploaded files
+app.use('/uploads', express.static(path.join(__dirname, "..", "uploads")));
+
 const PORT = process.env.PORT || 5000;
 connectDB(process.env.MONGO_URI).then(() => {
   app.listen(PORT, () => {
