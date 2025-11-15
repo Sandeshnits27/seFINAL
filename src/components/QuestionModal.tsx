@@ -3,9 +3,10 @@ import { Button } from "./ui/button";
 import { getQuestions, submitSubmission } from "../services/participation.client";
 
 type MCQ = {
-  id: string;
+  id?: string;
+  _id?: string;
   question: string;
-  options: string[];
+  options: Array<string | { id?: string; _id?: string; text?: string }>;
 };
 
 export function QuestionModal({
@@ -20,6 +21,7 @@ export function QuestionModal({
   const [mcqs, setMcqs] = useState<MCQ[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [codeAnswer, setCodeAnswer] = useState("");
+  const [selectedLanguage, setSelectedLanguage] = useState("javascript");
 
   useEffect(() => {
     if (!open || !round) return;
@@ -43,6 +45,7 @@ export function QuestionModal({
       answers: {
         mcqs: answers,
         code: codeAnswer,
+        language: selectedLanguage,
       },
       submittedAt: new Date().toISOString(),
     };
@@ -68,32 +71,52 @@ export function QuestionModal({
         <section>
           <h4 className="font-medium mb-2">MCQs (Basic)</h4>
           <div className="space-y-4">
-            {mcqs.map((m) => (
-              <div key={m.id} className="p-3 border rounded">
-                <p className="mb-2 text-gray-800">{m.question}</p>
-                <div className="space-y-1">
-                  {m.options.map((opt) => (
-                    <label key={opt} className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name={m.id}
-                        value={opt}
-                        checked={answers[m.id] === opt}
-                        onChange={() =>
-                          setAnswers((s) => ({ ...s, [m.id]: opt }))
-                        }
-                      />
-                      <span>{opt}</span>
-                    </label>
-                  ))}
+            {mcqs.map((m) => {
+              const qKey = (m as any)._id || (m as any).id || Math.random().toString(36).slice(2, 9);
+              return (
+                <div key={qKey} className="p-3 border rounded">
+                  <p className="mb-2 text-gray-800">{m.question}</p>
+                  <div className="space-y-1">
+                    {m.options.map((opt) => {
+                      const optKey = typeof opt === "string" ? opt : opt._id || opt.id || opt.text;
+                      const optText = typeof opt === "string" ? opt : opt.text || opt.id || opt._id;
+                      const optValue = typeof opt === "string" ? opt : opt.id || opt._id || opt.text;
+                      return (
+                        <label key={String(optKey)} className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={String(qKey)}
+                            value={String(optValue)}
+                            checked={answers[String(qKey)] === String(optValue)}
+                            onChange={() =>
+                              setAnswers((s) => ({ ...s, [String(qKey)]: String(optValue) }))
+                            }
+                          />
+                          <span>{optText}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
         <section className="mt-6">
           <h4 className="font-medium mb-2">Coding Question (Basic)</h4>
+          <label className="block text-sm mb-2">Language</label>
+          <select
+            value={selectedLanguage}
+            onChange={(e) => setSelectedLanguage(e.target.value)}
+            className="mb-2 px-3 py-2 bg-gray-100 rounded text-sm"
+          >
+            <option value="javascript">javascript</option>
+            <option value="python">python</option>
+            <option value="java">java</option>
+            <option value="c">c</option>
+            <option value="cpp">cpp</option>
+          </select>
           <textarea
             className="w-full p-3 border rounded h-40 font-mono text-sm"
             value={codeAnswer}

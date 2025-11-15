@@ -6,6 +6,9 @@ import SignupPage from "../pages/Signup";
 import Dashboard from "../pages/Dashboard";
 import AdminDashboard from "../pages/AdminDashboard";
 import AdminLogin from "../pages/AdminLogin";
+import TeamManagement from "../pages/TeamManagement";
+import { Round1Assessment } from "../components/Round1Assessment";
+import { AdminQuestionsPanel } from "../components/AdminQuestionsPanel";
 import { useAuth } from "../context/AuthContext";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -60,12 +63,44 @@ export function Router() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/team"
+          element={
+            <ProtectedRoute>
+              <TeamManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/round1"
+          element={
+            <ProtectedRoute>
+              <Round1Assessment />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/round2"
+          element={
+            <ProtectedRoute>
+              <Round1Assessment />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/admin" element={<AdminLogin />} />
         <Route
           path="/admin/dashboard"
           element={
             <AdminProtectedRoute>
               <AdminDashboard />
+            </AdminProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/questions"
+          element={
+            <AdminProtectedRoute>
+              <AdminQuestionsPanel />
             </AdminProtectedRoute>
           }
         />

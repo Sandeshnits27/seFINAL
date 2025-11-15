@@ -46,4 +46,40 @@ router.delete("/admin/team", authMw, adminMw, adminController.deleteTeam);
 // PUT /api/admin/role
 router.put("/admin/role", authMw, adminMw, adminController.updateUserRole);
 
+// ===== MCQ Routes =====
+// POST /api/admin/mcq
+router.post("/admin/mcq", authMw, adminMw, adminController.createMCQ);
+
+// GET /api/admin/mcqs
+router.get("/admin/mcqs", authMw, adminMw, adminController.getAllMCQs);
+
+// GET /api/admin/mcqs/:round (for public use, without correct answers)
+router.get("/admin/mcqs/:round", adminController.getMCQsByRound);
+
+// PUT /api/admin/mcq/:mcqId
+router.put("/admin/mcq/:mcqId", authMw, adminMw, adminController.updateMCQ);
+
+// DELETE /api/admin/mcq/:mcqId
+router.delete("/admin/mcq/:mcqId", authMw, adminMw, adminController.deleteMCQ);
+
+// ===== Coding Question Routes =====
+// POST /api/admin/coding-question
+router.post("/admin/coding-question", authMw, adminMw, adminController.createCodingQuestion);
+
+// GET /api/admin/coding-questions
+router.get("/admin/coding-questions", authMw, adminMw, adminController.getAllCodingQuestions);
+
+// GET /api/admin/coding-questions/:round (for public use, without hidden test cases)
+router.get("/admin/coding-questions/:round", adminController.getCodingQuestionsByRound);
+
+// PUT /api/admin/coding-question/:questionId
+router.put("/admin/coding-question/:questionId", authMw, adminMw, adminController.updateCodingQuestion);
+
+// DELETE /api/admin/coding-question/:questionId
+router.delete("/admin/coding-question/:questionId", authMw, adminMw, adminController.deleteCodingQuestion);
+
+// ===== Round Score Routes =====
+// GET /api/admin/round-scores
+router.get("/admin/round-scores", authMw, adminMw, adminController.getRoundScores);
+
 module.exports = router;

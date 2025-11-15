@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "../components/Navbar";
-import { Users, Users2, Mail, Trash2, BarChart3, ChevronRight, AlertCircle } from "lucide-react";
+import { Users, Users2, Mail, Trash2, BarChart3, ChevronRight, AlertCircle, BookOpen } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import * as adminClient from "../services/admin.client";
 
@@ -122,6 +122,7 @@ export default function AdminDashboard() {
             { id: "users", label: "Users", icon: Users },
             { id: "teams", label: "Teams", icon: Users2 },
             { id: "invites", label: "Invitations", icon: Mail },
+            { id: "questions", label: "Questions", icon: BookOpen },
             { id: "settings", label: "Settings", icon: BarChart3 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -410,6 +411,22 @@ export default function AdminDashboard() {
                     </div>
                   ))
                 )}
+              </div>
+            )}
+
+            {/* Questions Tab */}
+            {activeTab === "questions" && (
+              <div className="bg-slate-800 p-6 rounded-xl shadow-xl max-w-2xl">
+                <h2 className="text-white text-2xl mb-4">Questions Management</h2>
+                <p className="text-slate-300 mb-4">Create and manage MCQs and coding problems from the Questions panel.</p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => navigate('/admin/questions')}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md"
+                  >
+                    Open Questions Panel
+                  </button>
+                </div>
               </div>
             )}
           </>

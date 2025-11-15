@@ -3,6 +3,10 @@ const Team = require("../models/team.model");
 const Admin = require("../models/admin.model");
 const Invite = require("../models/invite.model");
 const Config = require("../models/config.model");
+const MCQ = require("../models/mcq.model");
+const CodingQuestion = require("../models/codingQuestion.model");
+const RoundScore = require("../models/roundScore.model");
+const Submission = require("../models/submission.model");
 
 exports.getStats = async (req, res) => {
   try {
@@ -212,6 +216,215 @@ exports.getRound2Submissions = async (req, res) => {
     res.json({ submissions: results });
   } catch (err) {
     console.error("getRound2Submissions error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ===== MCQ Management =====
+
+// Create MCQ
+exports.createMCQ = async (req, res) => {
+  try {
+    const { round, questionNumber, question, options, correctAnswer, marks, difficulty } = req.body;
+
+    const mcq = new MCQ({
+      round,
+      questionNumber,
+      question,
+      options,
+      correctAnswer,
+      marks: marks || 1,
+      difficulty: difficulty || "medium",
+    });
+
+    await mcq.save();
+    res.status(201).json({ ok: true, mcq });
+  } catch (err) {
+    console.error("createMCQ error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get MCQs for a round
+exports.getMCQsByRound = async (req, res) => {
+  try {
+    const { round } = req.params;
+    const mcqs = await MCQ.find({ round, isActive: true }).sort({ questionNumber: 1 });
+    res.json({ mcqs });
+  } catch (err) {
+    console.error("getMCQsByRound error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get all MCQs (for admin, includes correct answers)
+exports.getAllMCQs = async (req, res) => {
+  try {
+    const { round } = req.query;
+    const query = round ? { round } : {};
+    const mcqs = await MCQ.find(query).sort({ round: 1, questionNumber: 1 });
+    res.json({ mcqs });
+  } catch (err) {
+    console.error("getAllMCQs error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Update MCQ
+exports.updateMCQ = async (req, res) => {
+  try {
+    const { mcqId } = req.params;
+    const { question, options, correctAnswer, marks, difficulty, isActive } = req.body;
+
+    const mcq = await MCQ.findByIdAndUpdate(
+      mcqId,
+      { question, options, correctAnswer, marks, difficulty, isActive },
+      { new: true }
+    );
+
+    if (!mcq) return res.status(404).json({ error: "MCQ not found" });
+    res.json({ ok: true, mcq });
+  } catch (err) {
+    console.error("updateMCQ error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Delete MCQ
+exports.deleteMCQ = async (req, res) => {
+  try {
+    const { mcqId } = req.params;
+    await MCQ.findByIdAndDelete(mcqId);
+    res.json({ ok: true, message: "MCQ deleted" });
+  } catch (err) {
+    console.error("deleteMCQ error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ===== Coding Question Management =====
+
+// Create Coding Question
+exports.createCodingQuestion = async (req, res) => {
+  try {
+    const { round, questionNumber, title, description, examples, testCases, marks, difficulty, timeLimit, memoryLimit, languages } = req.body;
+
+    const cq = new CodingQuestion({
+      round,
+      questionNumber,
+      title,
+      description,
+      examples,
+      testCases,
+      marks: marks || 10,
+      difficulty: difficulty || "medium",
+      timeLimit: timeLimit || 60,
+      memoryLimit: memoryLimit || 256,
+      languages: languages || ["javascript", "python", "java", "cpp"],
+    });
+
+    await cq.save();
+    res.status(201).json({ ok: true, codingQuestion: cq });
+  } catch (err) {
+    console.error("createCodingQuestion error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get coding questions by round
+exports.getCodingQuestionsByRound = async (req, res) => {
+  try {
+    const { round } = req.params;
+    const questions = await CodingQuestion.find({ round, isActive: true }).sort({ questionNumber: 1 });
+    
+    // Remove hidden test cases and expected outputs for participants
+    const filtered = questions.map(q => {
+      const obj = q.toObject();
+      obj.testCases = obj.testCases.filter(tc => !tc.isHidden);
+      obj.testCases = obj.testCases.map(tc => {
+        const { expectedOutput, ...rest } = tc;
+        return rest;
+      });
+      return obj;
+    });
+    
+    res.json({ questions: filtered });
+  } catch (err) {
+    console.error("getCodingQuestionsByRound error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get all coding questions (admin view with hidden test cases)
+exports.getAllCodingQuestions = async (req, res) => {
+  try {
+    const { round } = req.query;
+    const query = round ? { round } : {};
+    const questions = await CodingQuestion.find(query).sort({ round: 1, questionNumber: 1 });
+    res.json({ questions });
+  } catch (err) {
+    console.error("getAllCodingQuestions error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Update Coding Question
+exports.updateCodingQuestion = async (req, res) => {
+  try {
+    const { questionId } = req.params;
+    const updates = req.body;
+
+    const cq = await CodingQuestion.findByIdAndUpdate(questionId, updates, { new: true });
+
+    if (!cq) return res.status(404).json({ error: "Coding question not found" });
+    res.json({ ok: true, codingQuestion: cq });
+  } catch (err) {
+    console.error("updateCodingQuestion error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Delete Coding Question
+exports.deleteCodingQuestion = async (req, res) => {
+  try {
+    const { questionId } = req.params;
+    await CodingQuestion.findByIdAndDelete(questionId);
+    res.json({ ok: true, message: "Coding question deleted" });
+  } catch (err) {
+    console.error("deleteCodingQuestion error:", err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get all round scores (admin view)
+exports.getRoundScores = async (req, res) => {
+  try {
+    const { round, teamId, page = 1, limit = 20 } = req.query;
+    const skip = (page - 1) * limit;
+
+    const query = round ? { round } : {};
+    if (teamId) query.teamId = teamId;
+
+    const scores = await RoundScore.find(query)
+      .populate("userId", "name email")
+      .populate("teamId", "name")
+      .sort({ totalScore: -1, submittedAt: -1 })
+      .skip(skip)
+      .limit(parseInt(limit));
+
+    const total = await RoundScore.countDocuments(query);
+
+    res.json({
+      scores,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit),
+      },
+    });
+  } catch (err) {
+    console.error("getRoundScores error:", err);
     res.status(500).json({ error: err.message });
   }
 };

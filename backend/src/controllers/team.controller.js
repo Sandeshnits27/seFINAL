@@ -54,9 +54,8 @@ exports.removeMember = async (req, res) => {
     const team = await Team.findById(teamId);
     if (!team) return res.status(404).json({ error: "Team not found" });
 
-    // Only team creator can remove
-    const user = await User.findById(userId);
-    if (user.email !== team.members[0]?.email) {
+    // Only team leader can remove members
+    if (String(team.leader) !== String(userId)) {
       return res.status(403).json({ error: "Not authorized to remove members" });
     }
 
@@ -64,6 +63,42 @@ exports.removeMember = async (req, res) => {
     await team.save();
 
     res.json({ ok: true, team });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Member leaves team
+exports.leaveTeam = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { teamId } = req.body;
+
+    if (!teamId) {
+      return res.status(400).json({ error: "Missing teamId" });
+    }
+
+    const team = await Team.findById(teamId);
+    if (!team) return res.status(404).json({ error: "Team not found" });
+
+    // Cannot leave if you are the leader
+    if (String(team.leader) === String(userId)) {
+      return res.status(403).json({ error: "Team leader cannot leave. Transfer leadership or disband the team." });
+    }
+
+    // Find and remove the user from members
+    const user = await User.findById(userId);
+    const memberEmail = user?.email;
+
+    team.members = team.members.filter(m => m.email !== memberEmail);
+    await team.save();
+
+    // Remove team reference from user
+    user.team = null;
+    await user.save();
+
+    res.json({ ok: true, message: "Left team successfully" });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });

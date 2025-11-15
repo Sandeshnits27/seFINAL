@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { X, Plus, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { X, Plus, Trash2, Users, LogOut } from "lucide-react";
 import { sendInvite } from "../services/invite.client";
+import * as teamClient from "../services/team.client";
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [inviteEmail, setInviteEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -33,6 +36,20 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
       setMessage(err.error || "Failed to send invite");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleLeaveTeam = async () => {
+    if (!confirm("Leave the team? You will no longer be part of this team.")) return;
+
+    try {
+      await teamClient.leaveTeam(user.team._id);
+      alert("You have left the team");
+      onClose();
+      window.location.reload();
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.error || "Failed to leave team");
     }
   };
 
@@ -98,6 +115,32 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                   ))}
                 </div>
               </div>
+
+              {/* Team Management Button */}
+              {isTeamLeader && (
+                <div className="mb-6 pb-6 border-b">
+                  <button
+                    onClick={() => { navigate('/team'); onClose(); }}
+                    className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition"
+                  >
+                    <Users size={18} />
+                    Manage Team
+                  </button>
+                </div>
+              )}
+
+              {/* Leave Team Button - Only for non-leaders */}
+              {!isTeamLeader && (
+                <div className="mb-6 pb-6 border-b">
+                  <button
+                    onClick={handleLeaveTeam}
+                    className="w-full flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white font-medium py-2 rounded-lg transition"
+                  >
+                    <LogOut size={18} />
+                    Leave Team
+                  </button>
+                </div>
+              )}
 
               {/* Send Invite Section - Only for Team Leader */}
               {isTeamLeader && canAddMore && (
